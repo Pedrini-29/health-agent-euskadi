@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" id="html-root">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Health Agent Euskadi</title>
+    <meta name="description" content="Health Agent Euskadi – Gravity-sorting and local health resource locator for the Basque Country. For educational purposes only.">
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- Google Fonts for premium typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons for premium styling -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div class="glass-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-top-row">
+                <!-- Language Toggle -->
+                <button class="lang-toggle" id="lang-toggle-btn" title="Switch language" aria-label="Switch language">
+                    <!-- Flag SVGs are injected by JS -->
+                </button>
+
+                <!-- Logo & Title -->
+                <div class="logo-area">
+                    <i data-lucide="activity" class="pulse-icon"></i>
+                    <h1 id="app-title">Health Agent Euskadi</h1>
+                </div>
+
+                <!-- Spacer to balance the flex row -->
+                <div class="header-spacer"></div>
+            </div>
+
+            <p class="subtitle" id="app-subtitle">Gravity-Sorting &amp; Local Resource Locator</p>
+
+            <!-- Educational Disclaimer -->
+            <div class="disclaimer-badge" id="disclaimer-badge">
+                <i data-lucide="info" class="disclaimer-icon"></i>
+                <span id="disclaimer-text">For educational purposes only. In a real emergency, always call 112.</span>
+            </div>
+        </header>
+
+        <!-- Configuration Panel -->
+        <section class="config-panel">
+            <div class="mode-toggle-wrapper">
+                <span class="toggle-label font-semibold" id="label-operational">Operational Mode</span>
+                <label class="switch">
+                    <input type="checkbox" id="testing-mode-toggle">
+                    <span class="slider round"></span>
+                </label>
+                <span class="toggle-label font-semibold" id="label-testing">Testing Mode</span>
+            </div>
+
+            <!-- Testing coordinates input -->
+            <div class="coords-wrapper hidden" id="testing-coords">
+                <div class="input-group">
+                    <label for="input-lat" id="label-lat">Latitude (DD)</label>
+                    <input type="number" step="any" id="input-lat" placeholder="e.g. 43.2630" value="43.2630">
+                </div>
+                <div class="input-group">
+                    <label for="input-lon" id="label-lon">Longitude (DD)</label>
+                    <input type="number" step="any" id="input-lon" placeholder="e.g. -2.9350" value="-2.9350">
+                </div>
+            </div>
+
+            <!-- Live coordinates indicator -->
+            <div class="location-badge" id="operational-coords">
+                <i data-lucide="map-pin"></i>
+                <span id="coords-status">Detecting device location...</span>
+            </div>
+        </section>
+
+        <!-- Chat Output Panel -->
+        <main class="chat-container" id="chat-messages">
+            <div class="chat-message assistant" id="welcome-message">
+                <div class="avatar"><i data-lucide="shield-alert"></i></div>
+                <div class="message-content">
+                    <p id="welcome-text">Hello. Please describe your health issue or request. If you are in immediate distress, you can press the microphone icon below to record your voice statement directly.</p>
+                </div>
+            </div>
+        </main>
+
+        <!-- Input Area -->
+        <footer class="app-input-area">
+            <!-- Recording overlay indicator -->
+            <div class="recording-overlay hidden" id="recording-indicator">
+                <span class="recording-dot"></span>
+                <span id="recording-timer">00:00</span>
+                <p id="recording-label">Recording audio statement...</p>
+                <button class="icon-btn voice-btn" id="record-stop-btn" title="Stop Recording" style="color: var(--accent-red); background: rgba(244, 63, 94, 0.15); border: 1px solid rgba(244, 63, 94, 0.3); margin-left: 12px;">
+                    <i data-lucide="square"></i>
+                </button>
+            </div>
+
+            <div class="input-bar">
+                <!-- Start Recording Button -->
+                <button class="icon-btn voice-btn" id="record-start-btn" title="Start Recording">
+                    <i data-lucide="mic"></i>
+                </button>
+                
+                <textarea id="text-input" placeholder="Type your situation or request here..." rows="1"></textarea>
+
+                <button class="icon-btn send-btn" id="send-btn" title="Send Message">
+                    <i data-lucide="send"></i>
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Main JavaScript Logic -->
+    <script src="/static/main.js"></script>
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
