@@ -440,57 +440,87 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // Helper parser to render Markdown elements (tables, headers, bold, links)
+    // Robust markdown renderer for agent responses
     function parseSimpleMarkdown(markdown) {
-        let html = markdown
-            // Bold
-            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-            // Headers
-            .replace(/^### (.*?)$/gm, '<h3>$1</h3>')
-            // Links (supports optional spaces between brackets and parentheses)
-            .replace(/\[(.*?)\]\s*\((.*?)\)/g, '<a href="$2" target="_blank">$1</a>');
+        // Strip any leaked JSON classification blobs (e.g. {"criteria":...})
+        let text = markdown.replace(/\{[\s\S]*?"criteria"[\s\S]*?\}/g, "").trim();
 
-        // Parse lists
-        html = html.replace(/^\s*[-*]\s+(.*?)$/gm, '<li>$1</li>');
-        html = html.replace(/(<li>.*?<\/li>)+/g, '<ul>$&</ul>');
+        const lines = text.split("\n");
+        const output = [];
+        let i = 0;
 
-        // Parse tables
-        const lines = html.split('\n');
-        let inTable = false;
-        let tableRows = [];
-        
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i].trim();
-            if (line.startsWith('|') && line.endsWith('|')) {
-                if (!inTable) {
-                    inTable = true;
-                    tableRows = [];
-                }
-                
-                // Skip separator rows e.g. | :--- | :--- |
-                if (line.includes('---')) continue;
-                
-                const cells = line.split('|').map(c => c.trim()).filter((c, idx, arr) => idx > 0 && idx < arr.length - 1);
-                tableRows.push(cells);
-                lines[i] = ''; // clear line
-            } else {
-                if (inTable) {
-                    inTable = false;
-                    let tableHtml = '<table>';
-                    tableRows.forEach((row, rowIdx) => {
-                        tableHtml += '<tr>';
-                        row.forEach(cell => {
-                            const tag = rowIdx === 0 ? 'th' : 'td';
-                            tableHtml += `<${tag}>${cell}</${tag}>`;
-                        });
-                        tableHtml += '</tr>';
-                    });
-                    tableHtml += '</table>';
-                    lines[i - 1] = tableHtml;
-                }
+        while (i < lines.length) {
+            const line = lines[i];
+            const trimmed = line.trim();
+
+            // Skip blank lines (used as separators)
+            if (!trimmed) {
+                i++;
+                continue;
             }
+
+            // Headings
+            if (/^####\s/.test(trimmed)) {
+                output.push(`<h4>${renderInline(trimmed.slice(5))}</h4>`);
+                i++; continue;
+            }
+            if (/^###\s/.test(trimmed)) {
+                output.push(`<h3>${renderInline(trimmed.slice(4))}</h3>`);
+                i++; continue;
+            }
+            if (/^##\s/.test(trimmed)) {
+                output.push(`<h2>${renderInline(trimmed.slice(3))}</h2>`);
+                i++; continue;
+            }
+            if (/^#\s/.test(trimmed)) {
+                output.push(`<h2>${renderInline(trimmed.slice(2))}</h2>`);
+                i++; continue;
+            }
+
+            // Horizontal rule
+            if (/^---+$/.test(trimmed)) {
+                output.push(`<hr>`);
+                i++; continue;
+            }
+
+            // Numbered list — collect all consecutive items
+            if (/^\d+\.\s/.test(trimmed)) {
+                const items = [];
+                while (i < lines.length && /^\d+\.\s/.test(lines[i].trim())) {
+                    items.push(`<li>${renderInline(lines[i].trim().replace(/^\d+\.\s/, ""))}</li>`);
+                    i++;
+                }
+                output.push(`<ol>${items.join("")}</ol>`);
+                continue;
+            }
+
+            // Unordered list — collect all consecutive items
+            if (/^[-*•]\s/.test(trimmed)) {
+                const items = [];
+                while (i < lines.length && /^[-*•]\s/.test(lines[i].trim())) {
+                    items.push(`<li>${renderInline(lines[i].trim().replace(/^[-*•]\s/, ""))}</li>`);
+                    i++;
+                }
+                output.push(`<ul>${items.join("")}</ul>`);
+                continue;
+            }
+
+            // Regular paragraph
+            output.push(`<p>${renderInline(trimmed)}</p>`);
+            i++;
         }
-        
-        return lines.join('\n');
+
+        return output.join("\n");
+    }
+
+    // Render inline markdown: bold, links, italic
+    function renderInline(text) {
+        return text
+            // Bold
+            .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+            // Italic
+            .replace(/\*(.*?)\*/g, "<em>$1</em>")
+            // Links — allow optional space between ] and (
+            .replace(/\[([^\]]+)\]\s*\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
     }
 });

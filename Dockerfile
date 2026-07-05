@@ -1,5 +1,7 @@
 FROM python:3.12-slim
 
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
 RUN pip install --no-cache-dir uv==0.8.13
 
 WORKDIR /code
@@ -9,6 +11,10 @@ COPY ./public-health-agent/pyproject.toml ./public-health-agent/README.md ./publ
 
 # Copy the agent's app directory
 COPY ./public-health-agent/app ./app
+
+# Copy the .agents folder (containing skills)
+COPY ./.agents /code/.agents
+RUN ln -s /code/.agents /.agents
 
 # Sync the agent dependencies
 RUN uv sync --frozen

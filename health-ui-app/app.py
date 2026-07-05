@@ -26,7 +26,7 @@ except Exception as e:
     logger.warning(f"Could not initialize Gemini Client: {e}. Transcription may fail.")
 
 # ADK Agent endpoint (assumes running local server on port 8000)
-AGENT_URL = "http://localhost:8000/run_sse"
+AGENT_URL = "http://127.0.0.1:8000/run_sse"
 
 @app.route("/")
 def index():
@@ -81,19 +81,25 @@ def query_agent():
     }
 
     try:
-        with httpx.Client(timeout=60.0) as client:
-            # We first need to create a session if one is not provided
-            # Standard ADK run flow:
-            session_response = client.post("http://localhost:8000/apps/app/users/ui-user/sessions")
-            if session_response.status_code != 200:
+        with httpx.Client(timeout=90.0) as client:
+            # Create a new ADK session for this request
+            session_response = client.post(
+                "http://127.0.0.1:8000/apps/app/users/ui-user/sessions",
+                json={}
+            )
+            if session_response.status_code not in (200, 201):
                 return jsonify({"error": f"Failed to create agent session: {session_response.text}"}), 500
-            
+
             session_id = session_response.json().get("id")
-            
-            # Send message query to session running SSE
+            logger.info(f"Created ADK session: {session_id}")
+
+            # Send message to ADK using streaming SSE endpoint
             logger.info(f"Querying ADK Agent with payload: {payload}")
-            run_response = client.post(
-                "http://localhost:8000/run_sse?app_name=app",
+            final_text = ""
+
+            with client.stream(
+                "POST",
+                "http://127.0.0.1:8000/run_sse",
                 json={
                     "app_name": "app",
                     "user_id": "ui-user",
@@ -102,31 +108,39 @@ def query_agent():
                         "role": "user",
                         "parts": [{"text": json.dumps(payload)}]
                     }
-                }
-            )
-            
-            if run_response.status_code != 200:
-                return jsonify({"error": f"Agent query failed: {run_response.text}"}), 500
+                },
+                timeout=90.0
+            ) as run_response:
+                if run_response.status_code not in (200, 201):
+                    body = run_response.read().decode("utf-8", errors="replace")
+                    return jsonify({"error": f"Agent query failed ({run_response.status_code}): {body}"}), 500
 
-            # ADK /run_sse returns SSE events. Let's parse them to find the final text or tool outputs.
-            events_text = run_response.text
-            final_text = ""
-            
-            # Very basic extraction of text content from the SSE events response
-            for line in events_text.splitlines():
-                if line.startswith("data:"):
+                # Parse SSE events line by line from the stream
+                for line in run_response.iter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if not raw or raw == "[DONE]":
+                        continue
                     try:
-                        event_data = json.loads(line[5:])
-                        author = event_data.get("author")
-                        path = event_data.get("nodeInfo", {}).get("path", "")
-                        # Only display text content from the response agent or unrelated handler
-                        if author == "response_agent" or "unrelated_handler" in path:
-                            content = event_data.get("content", {})
-                            parts = content.get("parts", [])
-                            for part in parts:
-                                if "text" in part:
-                                    final_text += part["text"]
-                    except Exception:
+                        event_data = json.loads(raw)
+                        node_path = event_data.get("nodeInfo", {}).get("path", "")
+                        error_msg = event_data.get("errorMessage", "")
+                        if error_msg:
+                            logger.error(f"ADK agent error at {node_path!r}: {error_msg}")
+                            continue
+                        # Only capture text from the final output nodes:
+                        # response_agent (healthcare queries) and unrelated_handler (off-topic)
+                        is_output_node = "response_agent" in node_path or "unrelated_handler" in node_path
+                        if not is_output_node:
+                            continue
+                        content = event_data.get("content", {})
+                        parts = content.get("parts", []) if content else []
+                        for part in parts:
+                            if "text" in part:
+                                final_text += part["text"]
+                    except Exception as parse_err:
+                        logger.warning(f"Failed to parse SSE line: {line!r} — {parse_err}")
                         continue
 
             if not final_text:
@@ -135,8 +149,18 @@ def query_agent():
             return jsonify({"response": final_text})
 
     except httpx.ConnectError:
+        uvicorn_log = ""
+        if os.path.exists("/tmp/uvicorn.log"):
+            try:
+                with open("/tmp/uvicorn.log", "r") as log_file:
+                    uvicorn_log = log_file.read()
+            except Exception as read_err:
+                uvicorn_log = f"Failed to read uvicorn log: {str(read_err)}"
+        
         return jsonify({
-            "error": "Could not connect to the ADK agent. Please verify that the ADK server is running locally (e.g. `uv run python app/fast_api_app.py` in the public-health-agent directory)."
+            "error": "Could not connect to the ADK agent.",
+            "details": "The Flask backend was unable to reach the loopback FastAPI agent on 127.0.0.1:8000.",
+            "uvicorn_log": uvicorn_log
         }), 503
     except Exception as e:
         logger.error(f"Error querying agent: {e}")

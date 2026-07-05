@@ -1,0 +1,17 @@
+# This .gcloudignore file specifies which files to exclude when uploading to Google Cloud Build.
+# We override .gitignore settings here so that the .agents directory is uploaded.
+
+.git/
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Ignore local logs and IDE configurations
+*.log
+.idea/
+.vscode/
