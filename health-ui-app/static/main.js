@@ -445,6 +445,16 @@ document.addEventListener("DOMContentLoaded", () => {
         // Strip any leaked JSON classification blobs (e.g. {"criteria":...})
         let text = markdown.replace(/\{[\s\S]*?"criteria"[\s\S]*?\}/g, "").trim();
 
+        // Normalize: ensure headings always start on their own line
+        // (handles cases where agent returns response as one long string)
+        text = text
+            .replace(/(#{1,4}\s)/g, '\n$1')        // newline before any # heading
+            .replace(/([.!?])\s*(#{1,4}\s)/g, '$1\n$2')  // also after sentence endings
+            .replace(/([^* \n])([-*•]\s)/g, '$1\n$2') // newline before bullet points
+            .replace(/([^\n])(\d+\.\s)/g, '$1\n$2') // newline before numbered items
+            .replace(/\n{3,}/g, '\n\n')              // collapse excess blank lines
+            .trim();
+
         const lines = text.split("\n");
         const output = [];
         let i = 0;
